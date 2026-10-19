@@ -12,7 +12,7 @@ require_once 'config/db.php';
 <head>
     <meta charset="UTF-8">
     <title>Hlavní stránka | Hotel Korilob</title>
-</head>
+</head> 
 <body>
     <h1>Vítejte v Hotelu Korilob 🏨</h1>
 
