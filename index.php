@@ -42,6 +42,6 @@ require_once 'config/db.php';
     <hr>
 
     <h3>Naše nabídka pokojů</h3>
-    <p>Tady brzy vytáhneme data z tabulky room_categories! 🚀</p>
+    <p>Tady brzy vytáhneme data z tabulky room_categories! presne tak to je 🚀</p>
 </body>
 </html>
