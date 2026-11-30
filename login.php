@@ -29,7 +29,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         // PREPARED STATEMENT (Připravený dotaz):
         // Hledáme v DB uživatele, jehož username NEBO email se shoduje se zadanou hodnotou.
-        // Dvě různé nálepky (:login_user a :login_email) používáme kvůli reálným prepared statements v MySQL.
         $stmt = $pdo->prepare("SELECT * FROM users WHERE username = :login_user OR email = :login_email");
         
         // Spustíme dotaz s bezpečně předanými proměnnými (ochrana proti SQL Injection)
@@ -38,28 +37,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':login_email' => $loginInput
         ]);
         
-        // fetch() vytáhne z databáze nalezený řádek jako asociativní pole $user (nebo vrátí false, pokud nic nenašel)
+        // fetch() vytáhne z databáze nalezený řádek jako asociativní pole $user (nebo vrátí false)
         $user = $stmt->fetch();
 
         // BEZPEČNOSTNÍ KONTROLA:
-        // 1. $user -> Zkontrolujeme, zda uživatel s tímto jménem/e-mailem vůbec v DB existuje.
-        // 2. password_verify($password, $user['password']) -> Porovná zadané heslo v čistém textu s hašem uloženým v DB.
+        // 1. $user -> Zkontrolujeme, zda uživatel vůbec v DB existuje.
+        // 2. password_verify() -> Porovná zadané heslo s hašem v DB.
         if ($user && password_verify($password, $user['password'])) {
             
-            // Heslo je správné! Uložíme důležité údaje uživatele do $_SESSION skříňky na serveru.
-            $_SESSION['user_id']   = $user['id'];
-            $_SESSION['user_name'] = $user['name'];
-            $_SESSION['username']  = $user['username'];
-            $_SESSION['user_role'] = $user['role'];
+            // KONTROLA ZABLOKOVANÉHO ÚČTU (is_active === 0)
+            if ((int)$user['is_active'] === 0) {
+                $message = "Váš účet byl zablokován! Kontaktujte prosím recepci.";
+            } else {
+                // Heslo je správné a účet je aktivní! Uložíme údaje do $_SESSION.
+                $_SESSION['user_id']   = $user['id'];
+                $_SESSION['user_name'] = $user['name'];
+                $_SESSION['username']  = $user['username'];
+                $_SESSION['is_admin']  = (int)$user['is_admin']; // 🆕 Ukládáme jako číselný příznak (1 = admin, 0 = uživatel)
 
-            // Přesměrujeme přihlášeného uživatele na hlavní stránku webu
-            header('Location: index.php');
-            exit;
+                // Přesměrujeme přihlášeného uživatele na hlavní stránku webu
+                header('Location: index.php');
+                exit;
+            }
 
         } else {
-            // BEZPEČNOSTNÍ BEST-PRACTICE: 
-            // Vypíšeme univerzální hlášku a neříkáme přesně, zda byl špatně e-mail, nebo heslo.
-            // Zamezíme tím útočníkům v hádání, jaké účty u nás na webu existují.
+            // BEZPEČNOSTNÍ BEST-PRACTICE: Univerzální hláška pro zamezení hádání účtů
             $message = "Neplatné jméno/e-mail nebo heslo!";
         }
 
@@ -78,16 +80,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
     <h2>Přihlášení do účtu</h2>
 
-    <!-- Výpis chybové zprávy. Funkce htmlspecialchars() převádí speciální znaky na HTML entity (ochrana proti XSS). -->
     <?php if (!empty($message)): ?>
         <p><strong><?php echo htmlspecialchars($message); ?></strong></p>
     <?php endif; ?>
 
-    <!-- Formulář posílá data metodou POST na tento stejný skript login.php -->
     <form action="login.php" method="POST">
         <div>
             <label>Uživatelské jméno nebo E-mail:</label><br>
-            <!-- Atribut name="login_input" určí, pod jakým klíčem data najdeme v PHP v pole $_POST['login_input'] -->
             <input type="text" name="login_input" required>
         </div><br>
 

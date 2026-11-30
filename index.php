@@ -1,6 +1,5 @@
 <?php
 // session_start() musí být VŽDY na prvním řádku souboru před jakýmkoliv HTML výstupem.
-// Načte nebo založí relaci (Session), abychom věděli, kdo k nám na web přišel.
 session_start();
 
 // Načteme soubor s databázovým připojením ($pdo) ze složky config
@@ -16,32 +15,62 @@ require_once 'config/db.php';
 <body>
     <h1>Vítejte v Hotelu Korilob 🏨</h1>
 
-    <!-- PODMÍNKA PRO ZOBRAZENÍ STAVU PŘIHLÁŠENÍ:
-         Funkce isset() zkontroluje, zda v proměnné $_SESSION existuje klíč 'user_id'. -->
+    <!-- PODMÍNKA PRO ZOBRAZENÍ STAVU PŘIHLÁŠENÍ -->
     <?php if (isset($_SESSION['user_id'])): ?>
         
-        <!-- Uživatel JE přihlášen:
-             Pomocí zkráceného zápisu (což je to stejné jako echo) se nám vypíše jméno, přezdívka a role přihlášeného uživatele. htmlspecialchars() je bezpečnostní funkce, která chrání web před XSS útokem. -->
+        <!-- Uživatel JE přihlášen -->
         <p>Ahoj, <strong><?= htmlspecialchars($_SESSION['username']) ?></strong>! Jsi úspěšně přihlášen/a. 🎉</p>
-        <p>Tvoje role: <em><?= htmlspecialchars($_SESSION['user_role']) ?></em></p>
         
-        <!-- Odkaz na skript, který zničí relaci a odhlásí uživatele -->
-        <a href="logout.php">Odhlásit se</a>
-        <br><br><br>
-        <a href="profile.php">Můj účet</a>
+        <?php 
+        // Zobrazíme roli a odkaz pouze v případě, že je uživatel administrátor (is_admin === 1)
+        if (isset($_SESSION['is_admin']) &&$_SESSION['is_admin'] === 1) {
+            echo <<<HTML
+<p>Tvoje role: <em>administrátor</em> 🛡️</p>
+<p><a href="admin/index.php" style="font-weight: bold; color: red;">👉 Vstoupit do Administrace</a></p>
+HTML;
+        } 
+        ?>
+
+        <p><a href="profile.php">Můj účet</a> | <a href="logout.php">Odhlásit se</a></p>
         
     <?php else: ?>
         
-        <!-- Uživatel NENÍ přihlášen:
-             Zobrazíme mu výchozí zprávu a odkazy na přihlašovací a registrační formulář. -->
+        <!-- Uživatel NENÍ přihlášen -->
         <p>Nejste přihlášeni.</p>
-        <a href="login.php">Přihlásit se</a> | <a href="register.php">Registrovat se</a>
+        <p><a href="login.php">Přihlásit se</a> | <a href="register.php">Registrovat se</a></p>
 
     <?php endif; ?>
 
     <hr>
 
     <h3>Naše nabídka pokojů</h3>
-    <p>Tady brzy vytáhneme data z tabulky room_categories! presne tak to je 🚀</p>
+
+    <?php
+    // Načteme z databáze pouze aktivní kategorie pokojů (is_active = 1)
+    $roomsStmt =$pdo->query("SELECT * FROM room_categories WHERE is_active = 1");
+    $activeRooms =$roomsStmt->fetchAll();
+    ?>
+
+    <?php if (!empty($activeRooms)): ?>
+        <ul>
+            <?php foreach ($activeRooms as$room): ?>
+                <li style="margin-bottom: 20px;">
+                    <strong><?= htmlspecialchars($room['name']) ?></strong> – 
+                    <?= number_format($room['price_per_night'], 2, ',', ' ') ?> Kč / noc 
+                    (Kapacita: <?= (int)$room['capacity'] ?> os.)
+                    <br>
+                    <small><?= htmlspecialchars($room['description']) ?></small>
+                    <br><br>
+                    <!-- 🆕 TLAČÍTKO PRO PŘESMĚROVÁNÍ NA REZERVACI -->
+                    <a href="reservation.php?category_id=<?= $room['id'] ?>">
+                        <button style="padding: 6px 12px; cursor: pointer;">Vytvořit rezervaci 📅</button>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php else: ?>
+        <p>V nabídce zatím nejsou žádné dostupné pokoje.</p>
+    <?php endif; ?>
+
 </body>
 </html>

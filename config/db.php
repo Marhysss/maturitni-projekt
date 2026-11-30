@@ -29,5 +29,4 @@ try {
     // Pokud připojení selže (např. neběží MySQL v Laragonu), spadne kód sem a vypíše přesnou chybu
     echo "Connection failed: " . $e->getMessage();
 }
-
 ?>

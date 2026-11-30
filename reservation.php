@@ -22,7 +22,7 @@ $stmt = $pdo->prepare("SELECT * FROM room_categories WHERE id = :id");
 $stmt->execute([':id' => $categoryId]);
 $category = $stmt->fetch();
 
-// Pokud pokoj v DB neexistuje, vrátíme uživatele zpět na hlaví stránku
+// Pokud pokoj v DB neexistuje, vrátíme uživatele zpět na hlavní stránku
 if (!$category) {
     header('Location: index.php');
     exit;
@@ -30,8 +30,9 @@ if (!$category) {
 
 // 4. Zpracování odeslaného formuláře (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $checkIn  = $_POST['check_in'];
-    $checkOut = $_POST['check_out'];
+    $checkIn        = $_POST['check_in'];
+    $checkOut       = $_POST['check_out'];
+    $specialRequest = trim($_POST['special_request'] ?? ''); // 🆕 Načtení zvláštního přání
 
     $dateIn  = new DateTime($checkIn);
     $dateOut = new DateTime($checkOut);
@@ -49,18 +50,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $totalPrice = $nights * $category['price_per_night'];
 
         try {
-            // Uložení rezervace podle názvů sloupců v databázi (room_id, date_from, date_to)
+            // 🆕 Uložení rezervace vč. special_request
             $stmt = $pdo->prepare("
-                INSERT INTO room_reservations (user_id, room_id, date_from, date_to, total_price, status)
-                VALUES (:user_id, :room_id, :date_from, :date_to, :total_price, 'pending')
+                INSERT INTO room_reservations (user_id, room_id, date_from, date_to, total_price, special_request, status)
+                VALUES (:user_id, :room_id, :date_from, :date_to, :total_price, :special_request, 'pending')
             ");
 
             $stmt->execute([
-                ':user_id'     => $_SESSION['user_id'],
-                ':room_id'     => $categoryId,
-                ':date_from'   => $checkIn,
-                ':date_to'     => $checkOut,
-                ':total_price' => $totalPrice
+                ':user_id'         => $_SESSION['user_id'],
+                ':room_id'         => $categoryId,
+                ':date_from'       => $checkIn,
+                ':date_to'         => $checkOut,
+                ':total_price'     => $totalPrice,
+                ':special_request' => !empty($specialRequest) ? $specialRequest : null
             ]);
 
             $success = true;
@@ -96,7 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
 
     <?php if (!$success): ?>
-        <!-- Formulář obsahuje id a data-price atribut pro předání ceny do JavaScriptu -->
         <form id="reservation-form" data-price="<?= (float)$category['price_per_night'] ?>" action="reservation.php?category_id=<?= $categoryId ?>" method="POST">
             <div>
                 <label>Datum příjezdu (Check-in):</label><br>
@@ -106,6 +107,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div>
                 <label>Datum odjezdu (Check-out):</label><br>
                 <input type="date" id="check_out" name="check_out" min="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
+            </div><br>
+
+            <!-- 🆕 Pole pro zvláštní přání hosta -->
+            <div>
+                <label>Zvláštní přání / Poznámka (volitelné):</label><br>
+                <textarea name="special_request" rows="3" cols="40" placeholder="Např. dětská postýlka, pozdní příjezd..."></textarea>
             </div><br>
 
             <!-- Box pro živý výpočet přes JavaScript -->
